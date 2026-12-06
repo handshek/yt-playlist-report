@@ -200,18 +200,18 @@ describe("Analytics", () => {
   it("renders Buy Me a Coffee support only on landing and report routes", async () => {
     vi.stubEnv("VITE_BMC_USERNAME", "handshek");
     const router = createMemoryRouter(routes, { initialEntries: ["/"] });
-    const buttonName = /Buy me a coffee/;
+    const buttonName = "Support YTPR";
 
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByRole("link", { name: buttonName })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: buttonName })).toBeTruthy();
 
     await router.navigate(comparisonPath(comparisons[0]));
     await waitFor(() => {
-      expect(screen.queryByRole("link", { name: buttonName })).toBeNull();
+      expect(screen.queryByRole("button", { name: buttonName })).toBeNull();
     });
 
     await router.navigate("/playlist/PLabc_123");
-    expect(await screen.findByRole("link", { name: buttonName })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: buttonName })).toBeTruthy();
   });
 });

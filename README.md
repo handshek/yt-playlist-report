@@ -72,18 +72,19 @@ Normal navigation is recorded as a pageview. Report outcomes and allowlisted cam
 
 ## ☕ Buy Me a Coffee support
 
-Set `VITE_BMC_USERNAME` to show a small "Buy me a coffee" button on the
-landing and report pages. Without it, no support UI renders. A few seconds
-after a report loads, the button expands into a short, dismissible thank-you
-card in the bottom-right corner. It never blocks the report or moves focus,
-and once dismissed it stays a button in that browser. Both link to the
-Buy Me a Coffee page in a new tab.
+Set `VITE_BMC_USERNAME` to show an icon-only Buy Me a Coffee button on the
+landing and report pages. Without it, no support UI renders. The button opens
+a short support message whose call to action links to the Buy Me a Coffee page
+in a new tab. The message also opens on its own a few seconds after a report
+loads, at most once every 14 days per browser. It never blocks the report and
+only moves focus when the visitor opens it.
 
 Counterscale records one `/support/bmc/widget` exposure per eligible route
-view, `/support/bmc/card` and `/support/bmc/dismiss` for the report card, and
-`/outbound/bmc/card` or `/outbound/bmc/button` for clicks. These paths carry
-only a `landing` or `report` source and never include playlist IDs. Completed
-payments remain visible in Buy Me a Coffee.
+view, `/support/bmc/card` for automatic opens, `/support/bmc/open` for button
+opens, `/support/bmc/dismiss` for closes, and `/outbound/bmc/card` for
+call-to-action clicks. These paths carry only a `landing` or `report` source
+and never include playlist IDs. Completed payments remain visible in
+Buy Me a Coffee.
 
 The versioned [Counterscale patch](analytics/counterscale/counterscale-v3.4.1.patch) adds the SEO and acquisition funnel, exact-origin ingestion controls, bot suppression, and removes the R2 binding and archive cron.
 

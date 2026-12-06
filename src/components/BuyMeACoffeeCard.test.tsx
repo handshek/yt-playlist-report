@@ -5,8 +5,9 @@ import { StrictMode } from "react";
 import { createMemoryRouter, MemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import BuyMeACoffeeCard, {
+  SUPPORT_CARD_AUTO_OPEN_COOLDOWN_MS,
   SUPPORT_CARD_DELAY_MS,
-  SUPPORT_CARD_DISMISSED_KEY,
+  SUPPORT_CARD_LAST_AUTO_OPEN_KEY,
 } from "./BuyMeACoffeeCard";
 
 vi.mock("@counterscale/tracker", () => ({
@@ -16,7 +17,8 @@ vi.mock("@counterscale/tracker", () => ({
 }));
 
 const CARD_NAME = "Hey there 👋";
-const BUTTON_NAME = /Buy me a coffee/;
+const BUTTON_NAME = "Support YTPR";
+const DAY_MS = 24 * 60 * 60 * 1_000;
 
 const trackedUrls = () =>
   vi.mocked(Counterscale.trackPageview).mock.calls.map(
@@ -35,9 +37,13 @@ const waitForCardDelay = () =>
     vi.advanceTimersByTime(SUPPORT_CARD_DELAY_MS);
   });
 
+const supportButton = () => screen.getByRole("button", { name: BUTTON_NAME });
+const queryCard = () => screen.queryByRole("complementary", { name: CARD_NAME });
+
 describe("BuyMeACoffeeCard", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
     window.localStorage.clear();
     vi.stubEnv("VITE_BMC_USERNAME", "handshek");
     vi.stubEnv(
@@ -56,70 +62,147 @@ describe("BuyMeACoffeeCard", () => {
     vi.useRealTimers();
   });
 
-  it("shows a compact Buy Me a Coffee link on the landing page", async () => {
+  it("shows an icon-only support button that opens the message, not a link", async () => {
     renderAt("/");
     await waitForCardDelay();
 
-    const link = screen.getByRole("link", { name: BUTTON_NAME });
-    const destination = new URL(link.getAttribute("href")!);
+    const button = supportButton();
+    expect(button.textContent).toBe("");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(queryCard()).toBeNull();
 
-    expect(destination.origin).toBe("https://buymeacoffee.com");
-    expect(destination.pathname).toBe("/handshek");
-    expect(destination.searchParams.get("utm_content")).toBe("landing");
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(trackedUrls()).toEqual(["/support/bmc/widget?source=landing"]);
-  });
-
-  it("slides in a kind thank-you card a moment after a report is ready", async () => {
-    renderAt("/playlist/PLprivate-id", true);
-
-    expect(screen.queryByRole("complementary")).toBeNull();
-    await waitForCardDelay();
+    fireEvent.click(button);
 
     const card = screen.getByRole("complementary", { name: CARD_NAME });
     expect(card.textContent).toContain("your support would mean a lot");
-    expect(document.activeElement).toBe(document.body);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: CARD_NAME })
+    );
 
-    const cta = screen.getByRole("link", { name: BUTTON_NAME });
-    expect(cta.getAttribute("href")).toContain("utm_content=report");
-    expect(cta.getAttribute("href")).not.toContain("PLprivate-id");
+    const cta = screen.getByRole("link", { name: /Buy me a coffee/ });
+    const destination = new URL(cta.getAttribute("href")!);
+    expect(destination.origin).toBe("https://buymeacoffee.com");
+    expect(destination.pathname).toBe("/handshek");
+    expect(destination.searchParams.get("utm_content")).toBe("landing");
+    expect(cta.getAttribute("target")).toBe("_blank");
+    expect(cta.getAttribute("rel")).toBe("noopener noreferrer");
 
     fireEvent.click(cta);
     expect(trackedUrls()).toEqual([
-      "/support/bmc/widget?source=report",
-      "/support/bmc/card?source=report",
-      "/outbound/bmc/card?source=report",
+      "/support/bmc/widget?source=landing",
+      "/support/bmc/open?source=landing",
+      "/outbound/bmc/card?source=landing",
     ]);
   });
 
-  it("waits for the report before showing the card", async () => {
+  it("toggles the message closed from the button", async () => {
+    renderAt("/");
+    fireEvent.click(supportButton());
+    fireEvent.click(supportButton());
+
+    expect(queryCard()).toBeNull();
+    expect(supportButton().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("opens the message automatically after a first report", async () => {
+    renderAt("/playlist/PLprivate-id", true);
+
+    expect(queryCard()).toBeNull();
+    await waitForCardDelay();
+
+    expect(queryCard()).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+    expect(
+      screen.getByRole("link", { name: /Buy me a coffee/ }).getAttribute("href")
+    ).not.toContain("PLprivate-id");
+    expect(window.localStorage.getItem(SUPPORT_CARD_LAST_AUTO_OPEN_KEY)).toBe(
+      String(Date.now())
+    );
+    expect(trackedUrls()).toEqual([
+      "/support/bmc/widget?source=report",
+      "/support/bmc/card?source=report",
+    ]);
+  });
+
+  it("waits for the report before opening automatically", async () => {
     renderAt("/playlist/PLprivate-id");
     await waitForCardDelay();
 
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(screen.getByRole("link", { name: BUTTON_NAME })).toBeTruthy();
+    expect(queryCard()).toBeNull();
   });
 
-  it("collapses to the button and stays collapsed once dismissed", async () => {
+  it("does not open automatically again within the cooldown", async () => {
+    window.localStorage.setItem(
+      SUPPORT_CARD_LAST_AUTO_OPEN_KEY,
+      String(Date.now() - 13 * DAY_MS)
+    );
+
     renderAt("/playlist/PLprivate-id", true);
     await waitForCardDelay();
 
-    fireEvent.click(screen.getByRole("button", { name: "Hide this message" }));
+    expect(queryCard()).toBeNull();
+    expect(trackedUrls()).not.toContain("/support/bmc/card?source=report");
 
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(screen.getByRole("link", { name: BUTTON_NAME })).toBeTruthy();
-    expect(window.localStorage.getItem(SUPPORT_CARD_DISMISSED_KEY)).toBe(
-      "true"
+    fireEvent.click(supportButton());
+    expect(queryCard()).toBeTruthy();
+  });
+
+  it("opens automatically again once the cooldown has passed", async () => {
+    window.localStorage.setItem(
+      SUPPORT_CARD_LAST_AUTO_OPEN_KEY,
+      String(Date.now() - SUPPORT_CARD_AUTO_OPEN_COOLDOWN_MS)
     );
-    expect(trackedUrls()).toContain("/support/bmc/dismiss?source=report");
 
-    cleanup();
-    renderAt("/playlist/PLanother-id", true);
+    renderAt("/playlist/PLprivate-id", true);
     await waitForCardDelay();
 
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(queryCard()).toBeTruthy();
+  });
+
+  it("opens automatically only once across reports", async () => {
+    renderAt("/playlist/PLfirst", true);
+    await waitForCardDelay();
+    expect(queryCard()).toBeTruthy();
+
+    cleanup();
+    renderAt("/playlist/PLsecond", true);
+    await waitForCardDelay();
+
+    expect(queryCard()).toBeNull();
+  });
+
+  it("closes from the card and returns focus to the button", async () => {
+    renderAt("/");
+    fireEvent.click(supportButton());
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide this message" }));
+
+    expect(queryCard()).toBeNull();
+    expect(document.activeElement).toBe(supportButton());
+    expect(trackedUrls()).toContain("/support/bmc/dismiss?source=landing");
+  });
+
+  it("closes with Escape while focus is in the card", async () => {
+    renderAt("/");
+    fireEvent.click(supportButton());
+
+    fireEvent.keyDown(screen.getByRole("heading", { name: CARD_NAME }), {
+      key: "Escape",
+    });
+
+    expect(queryCard()).toBeNull();
+    expect(document.activeElement).toBe(supportButton());
+  });
+
+  it("keeps a focused button in place when the message opens on its own", async () => {
+    renderAt("/playlist/PLprivate-id", true);
+    supportButton().focus();
+    await waitForCardDelay();
+
+    expect(queryCard()).toBeTruthy();
+    expect(document.activeElement).toBe(supportButton());
   });
 
   it("renders nothing without a valid username", async () => {
@@ -129,8 +212,8 @@ describe("BuyMeACoffeeCard", () => {
     renderAt("/playlist/PLprivate-id", true);
     await waitForCardDelay();
 
-    expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(queryCard()).toBeNull();
     expect(Counterscale.trackPageview).not.toHaveBeenCalled();
   });
 
@@ -138,7 +221,7 @@ describe("BuyMeACoffeeCard", () => {
     renderAt("/compare/");
     await waitForCardDelay();
 
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
     expect(Counterscale.trackPageview).not.toHaveBeenCalled();
   });
 
@@ -168,45 +251,20 @@ describe("BuyMeACoffeeCard", () => {
     await act(async () => {
       await router.navigate("/compare/");
     });
-    expect(screen.queryByRole("link", { name: BUTTON_NAME })).toBeNull();
+    expect(screen.queryByRole("button", { name: BUTTON_NAME })).toBeNull();
 
     await act(async () => {
       await router.navigate(-1);
     });
 
-    expect(screen.getByRole("link", { name: BUTTON_NAME })).toBeTruthy();
+    expect(supportButton()).toBeTruthy();
     expect(trackedUrls()).toEqual([
       "/support/bmc/widget?source=landing",
       "/support/bmc/widget?source=landing",
     ]);
   });
 
-  it("keeps keyboard focus on the button instead of expanding under it", async () => {
-    renderAt("/playlist/PLprivate-id", true);
-    const link = screen.getByRole("link", { name: BUTTON_NAME });
-
-    link.focus();
-    await waitForCardDelay();
-
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(document.activeElement).toBe(link);
-    expect(trackedUrls()).not.toContain("/support/bmc/card?source=report");
-  });
-
-  it("returns focus to the button after the card is closed from the keyboard", async () => {
-    renderAt("/playlist/PLprivate-id", true);
-    await waitForCardDelay();
-
-    const close = screen.getByRole("button", { name: "Hide this message" });
-    close.focus();
-    fireEvent.click(close);
-
-    expect(document.activeElement).toBe(
-      screen.getByRole("link", { name: BUTTON_NAME })
-    );
-  });
-
-  it("hides the card when the visitor moves to another report", async () => {
+  it("closes the message when the visitor moves to another page", async () => {
     const router = createMemoryRouter(
       [{ path: "*", element: <BuyMeACoffeeCard reportReady /> }],
       { initialEntries: ["/playlist/PLfirst"] }
@@ -214,13 +272,13 @@ describe("BuyMeACoffeeCard", () => {
 
     render(<RouterProvider router={router} />);
     await waitForCardDelay();
-    expect(screen.getByRole("complementary", { name: CARD_NAME })).toBeTruthy();
+    expect(queryCard()).toBeTruthy();
 
     await act(async () => {
       await router.navigate("/");
     });
 
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(screen.getByRole("link", { name: BUTTON_NAME })).toBeTruthy();
+    expect(queryCard()).toBeNull();
+    expect(supportButton()).toBeTruthy();
   });
 });
