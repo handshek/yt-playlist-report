@@ -158,6 +158,54 @@ describe("BuyMeACoffeeCard", () => {
     ]);
   });
 
+  it("records a fresh exposure when Back returns to an earlier page", async () => {
+    const router = createMemoryRouter(
+      [{ path: "*", element: <BuyMeACoffeeCard /> }],
+      { initialEntries: ["/"] }
+    );
+
+    render(<RouterProvider router={router} />);
+    await act(async () => {
+      await router.navigate("/compare/");
+    });
+    expect(screen.queryByRole("link", { name: BUTTON_NAME })).toBeNull();
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+
+    expect(screen.getByRole("link", { name: BUTTON_NAME })).toBeTruthy();
+    expect(trackedUrls()).toEqual([
+      "/support/bmc/widget?source=landing",
+      "/support/bmc/widget?source=landing",
+    ]);
+  });
+
+  it("keeps keyboard focus on the button instead of expanding under it", async () => {
+    renderAt("/playlist/PLprivate-id", true);
+    const link = screen.getByRole("link", { name: BUTTON_NAME });
+
+    link.focus();
+    await waitForCardDelay();
+
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.activeElement).toBe(link);
+    expect(trackedUrls()).not.toContain("/support/bmc/card?source=report");
+  });
+
+  it("returns focus to the button after the card is closed from the keyboard", async () => {
+    renderAt("/playlist/PLprivate-id", true);
+    await waitForCardDelay();
+
+    const close = screen.getByRole("button", { name: "Hide this message" });
+    close.focus();
+    fireEvent.click(close);
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("link", { name: BUTTON_NAME })
+    );
+  });
+
   it("hides the card when the visitor moves to another report", async () => {
     const router = createMemoryRouter(
       [{ path: "*", element: <BuyMeACoffeeCard reportReady /> }],

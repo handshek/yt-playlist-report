@@ -65,8 +65,12 @@ const BuyMeACoffeeCard = ({ reportReady = false }: BuyMeACoffeeCardProps) => {
   const [expandedRouteKey, setExpandedRouteKey] = useState<string | null>(
     null
   );
+  const activeRouteKey = useRef<string | null>(null);
   const lastTrackedExposure = useRef<string | null>(null);
   const lastScheduledCard = useRef<string | null>(null);
+  const compactLinkRef = useRef<HTMLAnchorElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const restoreFocusAfterDismiss = useRef(false);
   const titleId = useId();
   const isExpanded =
     source === "report" && expandedRouteKey === location.key;
@@ -78,6 +82,18 @@ const BuyMeACoffeeCard = ({ reportReady = false }: BuyMeACoffeeCardProps) => {
       );
     }
   }, [hasValidUsername, source]);
+
+  useEffect(() => {
+    // Every new route view, including Back to an earlier entry, starts fresh.
+    if (activeRouteKey.current === location.key) {
+      return;
+    }
+
+    activeRouteKey.current = location.key;
+    lastTrackedExposure.current = null;
+    lastScheduledCard.current = null;
+    setExpandedRouteKey(null);
+  }, [location.key]);
 
   useEffect(() => {
     if (
@@ -106,12 +122,27 @@ const BuyMeACoffeeCard = ({ reportReady = false }: BuyMeACoffeeCardProps) => {
     const routeKey = location.key;
     const timeoutId = window.setTimeout(() => {
       lastScheduledCard.current = routeKey;
+
+      // Swapping the link for the card would drop a keyboard user's focus.
+      if (document.activeElement === compactLinkRef.current) {
+        return;
+      }
+
       setExpandedRouteKey(routeKey);
       trackPageview("/support/bmc/card?source=report");
     }, SUPPORT_CARD_DELAY_MS);
 
     return () => window.clearTimeout(timeoutId);
   }, [hasValidUsername, location.key, reportReady, source]);
+
+  useEffect(() => {
+    if (isExpanded || !restoreFocusAfterDismiss.current) {
+      return;
+    }
+
+    restoreFocusAfterDismiss.current = false;
+    compactLinkRef.current?.focus();
+  }, [isExpanded]);
 
   if (!source || !username || !hasValidUsername) {
     return null;
@@ -122,6 +153,9 @@ const BuyMeACoffeeCard = ({ reportReady = false }: BuyMeACoffeeCardProps) => {
     trackPageview(`/outbound/bmc/${placement}?source=${source}`);
 
   const dismissCard = () => {
+    restoreFocusAfterDismiss.current = Boolean(
+      cardRef.current?.contains(document.activeElement)
+    );
     rememberCardDismissed();
     setExpandedRouteKey(null);
     trackPageview("/support/bmc/dismiss?source=report");
@@ -130,6 +164,7 @@ const BuyMeACoffeeCard = ({ reportReady = false }: BuyMeACoffeeCardProps) => {
   if (isExpanded) {
     return (
       <aside
+        ref={cardRef}
         aria-labelledby={titleId}
         className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-40 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border border-neutral-200 bg-white text-left shadow-[0_24px_60px_-24px_rgba(15,23,42,0.55)] animate-in fade-in-0 slide-in-from-bottom-4 duration-300 motion-reduce:animate-none print:hidden"
       >
@@ -177,6 +212,7 @@ const BuyMeACoffeeCard = ({ reportReady = false }: BuyMeACoffeeCardProps) => {
 
   return (
     <a
+      ref={compactLinkRef}
       href={href}
       target="_blank"
       rel="noopener noreferrer"
