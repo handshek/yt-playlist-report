@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { trackPageview } from "@/lib/counterscale";
-import KofiSupportModal from "@/components/KofiSupportModal";
+import BuyMeACoffeeCard from "@/components/BuyMeACoffeeCard";
 import type { ReportOutletContext } from "@/lib/report-context";
 import {
   captureAcquisitionSource,
@@ -44,7 +44,7 @@ const Analytics = () => {
   return (
     <>
       <Outlet context={outletContext} />
-      <KofiSupportModal
+      <BuyMeACoffeeCard
         reportReady={readyReportLocationKey === location.key}
       />
     </>

@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -16,6 +17,7 @@ import * as Counterscale from "@counterscale/tracker";
 import { comparisonPath, comparisons } from "@/content/comparisons";
 import type { ReportOutletContext } from "@/lib/report-context";
 import Analytics from "./Analytics";
+import { SUPPORT_CARD_DELAY_MS } from "./BuyMeACoffeeCard";
 
 vi.mock("@counterscale/tracker", () => ({
   init: vi.fn(),
@@ -57,6 +59,8 @@ describe("Analytics", () => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+    window.localStorage.clear();
   });
 
   it("captures an allowlisted campaign source for later conversion events", async () => {
@@ -117,22 +121,28 @@ describe("Analytics", () => {
     });
   });
 
-  it("shows the support prompt only after the report signals success", async () => {
-    vi.stubEnv("VITE_KOFI_PAGE_ID", "handshek");
+  it("shows the support card only after the report signals success", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubEnv("VITE_BMC_USERNAME", "handshek");
     const router = createMemoryRouter(routes, {
       initialEntries: ["/playlist/PLabc_123"],
     });
+    const cardName = "Hey there 👋";
 
     render(<RouterProvider router={router} />);
+    await act(async () => {
+      vi.advanceTimersByTime(SUPPORT_CARD_DELAY_MS);
+    });
 
-    expect(
-      screen.queryByRole("dialog", { name: "Did this report help?" })
-    ).toBeNull();
+    expect(screen.queryByRole("complementary", { name: cardName })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Finish report" }));
+    await act(async () => {
+      vi.advanceTimersByTime(SUPPORT_CARD_DELAY_MS);
+    });
 
     expect(
-      await screen.findByRole("dialog", { name: "Did this report help?" })
+      await screen.findByRole("complementary", { name: cardName })
     ).toBeTruthy();
   });
 
@@ -187,26 +197,21 @@ describe("Analytics", () => {
     expect(Counterscale.trackPageview).not.toHaveBeenCalled();
   });
 
-  it("renders Ko-fi support only on landing and report routes", async () => {
-    vi.stubEnv("VITE_KOFI_PAGE_ID", "handshek");
+  it("renders Buy Me a Coffee support only on landing and report routes", async () => {
+    vi.stubEnv("VITE_BMC_USERNAME", "handshek");
     const router = createMemoryRouter(routes, { initialEntries: ["/"] });
+    const buttonName = "Support YTPR";
 
     render(<RouterProvider router={router} />);
 
-    expect(
-      await screen.findByRole("button", { name: "Support YTPR on Ko-fi" })
-    ).toBeTruthy();
+    expect(await screen.findByRole("button", { name: buttonName })).toBeTruthy();
 
     await router.navigate(comparisonPath(comparisons[0]));
     await waitFor(() => {
-      expect(
-        screen.queryByRole("button", { name: "Support YTPR on Ko-fi" })
-      ).toBeNull();
+      expect(screen.queryByRole("button", { name: buttonName })).toBeNull();
     });
 
     await router.navigate("/playlist/PLabc_123");
-    expect(
-      await screen.findByRole("button", { name: "Support YTPR on Ko-fi" })
-    ).toBeTruthy();
+    expect(await screen.findByRole("button", { name: buttonName })).toBeTruthy();
   });
 });

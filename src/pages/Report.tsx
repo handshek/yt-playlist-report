@@ -45,7 +45,6 @@ import { queryClient } from "@/lib/query-client";
 import { loader as playlistLoader } from "@/api/PlaylistApi";
 import { pageMeta } from "@/lib/site";
 import type { ReportOutletContext } from "@/lib/report-context";
-import ReportFeedback from "@/components/ReportFeedback";
 import { Button } from "@/components/ui/button";
 
 export const getReportMeta = (playlistId = "playlist") =>
@@ -317,10 +316,7 @@ const Report: React.FC = () => {
               resolve={videoDetails}
               errorElement={<ReportDataError />}
             >
-              <>
-                <PlaylistDuration key={playlistDetails.id} />
-                <ReportFeedback />
-              </>
+              <PlaylistDuration key={playlistDetails.id} />
             </Await>
           </Suspense>
         </div>

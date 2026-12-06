@@ -32,10 +32,10 @@ Generate comprehensive reports for YouTube playlists. Get insights on total dura
 
 1. Clone the repository
 2. Install dependencies: `pnpm install`
-3. Copy `.env.example` to `.env.local`, then add your YouTube API key and Ko-fi page ID:
+3. Copy `.env.example` to `.env.local`, then add your YouTube API key and Buy Me a Coffee username:
    ```
    YT_API_KEY=your_api_key_here
-   VITE_KOFI_PAGE_ID=yourusername
+   VITE_BMC_USERNAME=yourusername
    ```
 4. Run the development server: `pnpm dev`
 5. Open `http://localhost:5001` in your browser
@@ -68,26 +68,23 @@ environment variable to increase the GitHub API rate limit; the route also
 works without it. Successful responses are cached for 24 hours and may remain
 stale for one additional hour while the cache refreshes in the background.
 
-Normal navigation is recorded as a pageview. Successful reports, feedback categories, offer responses, and allowlisted campaign sources use fixed event paths that never contain playlist IDs, submitted URLs, or free-text feedback. Events are deduplicated within the browser session, and analytics failures never block report generation.
+Normal navigation is recorded as a pageview. Report outcomes and allowlisted campaign sources use fixed event paths that never contain playlist IDs or submitted URLs. Events are deduplicated within the browser session, and analytics failures never block report generation.
 
-## 💬 Optional product feedback
+## ☕ Buy Me a Coffee support
 
-Successful reports include an optional feedback pulse. Enable automatic form detection in Netlify, then set a server-only `NETLIFY_ACCESS_TOKEN` so the feedback function can remove submissions older than 90 days. Netlify provides `SITE_ID` to the function automatically. The endpoint validates fixed categories, caps notes at 500 characters, checks the exact browser origin, uses a honeypot, and has an edge rate limit. Confirm that Netlify Forms is included in the account at no cost before enabling it; no paid tier is required by the code.
+Set `VITE_BMC_USERNAME` to show an icon-only Buy Me a Coffee button on the
+landing and report pages. Without it, no support UI renders. The button opens
+a short support message whose call to action links to the Buy Me a Coffee page
+in a new tab. The message also opens on its own a few seconds after a report
+loads, at most once every 14 days per browser. It never blocks the report and
+only moves focus when the visitor opens it.
 
-## ☕ Ko-fi support panel
-
-The landing and successful report routes show a custom YTPR launcher for the
-official Ko-fi tip panel. Ko-fi is loaded in an iframe only after the launcher
-is opened. The embedded panel uses Ko-fi's account-controlled amount field; it
-does not expose the `$5 / $15 / $25` preset buttons shown on the hosted page.
-If the panel is blocked or times out, visitors can retry or open the hosted
-Ko-fi page in a new tab.
-
-Counterscale records one `/support/ko-fi/widget` exposure and the first
-`/support/ko-fi/open` per eligible route view. Hosted fallback clicks use
-`/outbound/ko-fi`. These synthetic paths include only `landing` or `report` as
-their source and never include playlist IDs. Completed payments remain visible
-in Ko-fi.
+Counterscale records one `/support/bmc/widget` exposure per eligible route
+view, `/support/bmc/card` for automatic opens, `/support/bmc/open` for button
+opens, `/support/bmc/dismiss` for closes, and `/outbound/bmc/card` for
+call-to-action clicks. These paths carry only a `landing` or `report` source
+and never include playlist IDs. Completed payments remain visible in
+Buy Me a Coffee.
 
 The versioned [Counterscale patch](analytics/counterscale/counterscale-v3.4.1.patch) adds the SEO and acquisition funnel, exact-origin ingestion controls, bot suppression, and removes the R2 binding and archive cron.
 
