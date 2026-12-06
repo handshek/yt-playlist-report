@@ -2,7 +2,6 @@ import path from "path"
 import { reactRouter } from "@react-router/dev/vite"
 import { defineConfig, loadEnv, type Plugin } from "vite"
 import { handler } from "./netlify/functions/github-stars"
-import { handleFeedbackRequest as feedbackHandler } from "./netlify/functions/feedback"
 import { handleYoutubePlaylistRequest as youtubePlaylistHandler } from "./netlify/functions/youtube-playlist"
 
 interface LocalFunctionRequest {
@@ -95,7 +94,6 @@ export default defineConfig(({ mode }) => {
   // Local middleware needs the same server-only secret used by Netlify Functions.
   process.env.YT_API_KEY ??=
     environment.YT_API_KEY || environment.VITE_YT_API_KEY
-  process.env.DEPLOY_PRIME_URL ??= "http://127.0.0.1:5001"
 
   return {
     plugins: [
@@ -104,11 +102,6 @@ export default defineConfig(({ mode }) => {
         "local-youtube-playlist-api",
         "/api/youtube-playlist",
         youtubePlaylistHandler
-      ),
-      localFunctionApi(
-        "local-feedback-api",
-        "/api/feedback",
-        feedbackHandler
       ),
       reactRouter(),
     ],

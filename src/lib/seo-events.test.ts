@@ -55,56 +55,15 @@ describe("trackSeoEvent", () => {
     );
   });
 
-  it("maps feedback categories to fixed event paths without form text", () => {
-    captureAcquisitionSource("?utm_source=alternativeto");
-    trackSeoEvent({ name: "feedback_open" });
-    trackSeoEvent({ name: "offer_view" });
-    trackSeoEvent({
-      name: "feedback_submit",
-      sentiment: "yes",
-      useCase: "study-course",
-      helpful: ["duration-speed", "search-sort"],
-      missing: ["schedule-calendar"],
-    });
-    trackSeoEvent({ name: "offer_response", response: "maybe" });
-
-    expect(vi.mocked(trackPageview).mock.calls).toEqual([
-      ["/events/feedback-open/source/alternativeto"],
-      ["/events/offer-view/source/alternativeto"],
-      ["/events/feedback-submit/yes/source/alternativeto"],
-      ["/events/feedback-use-case/study-course/source/alternativeto"],
-      ["/events/feedback-helpful/duration-speed/source/alternativeto"],
-      ["/events/feedback-helpful/search-sort/source/alternativeto"],
-      ["/events/feedback-missing/schedule-calendar/source/alternativeto"],
-      ["/events/offer-response/maybe/source/alternativeto"],
-    ]);
-  });
-
-  it("drops unknown feedback values at runtime", () => {
-    trackSeoEvent({
-      name: "feedback_submit",
-      sentiment: "yes",
-      useCase: "playlist-url" as never,
-      helpful: ["duration-speed", "private value" as never],
-      missing: ["schedule-calendar"],
-    });
-
-    expect(vi.mocked(trackPageview).mock.calls).toEqual([
-      ["/events/feedback-submit/yes"],
-      ["/events/feedback-helpful/duration-speed"],
-      ["/events/feedback-missing/schedule-calendar"],
-    ]);
-  });
-
   it("deduplicates the same analytics path for the browser session", () => {
     trackSeoEvent({ name: "report_success" });
     trackSeoEvent({ name: "report_success" });
-    trackSeoEvent({ name: "offer_view" });
-    trackSeoEvent({ name: "offer_view" });
+    trackSeoEvent({ name: "report_submit" });
+    trackSeoEvent({ name: "report_submit" });
 
     expect(vi.mocked(trackPageview).mock.calls).toEqual([
       ["/events/report-success"],
-      ["/events/offer-view"],
+      ["/events/report-submit"],
     ]);
   });
 });

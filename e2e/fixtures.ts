@@ -57,7 +57,7 @@ export const test = base.extend<{ api: PlaylistApi }>({
       holdReport: null,
     };
     await page.addInitScript(() => {
-      window.localStorage.setItem("ytpr.supportPrompt.suppressed.v1", "true");
+      window.localStorage.setItem("ytpr.supportCard.dismissed.v1", "true");
     });
     await page.route("**/api/github-stars", (route) =>
       route.fulfill({ json: { count: 0 } })

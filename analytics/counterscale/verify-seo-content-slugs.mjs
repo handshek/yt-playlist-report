@@ -5,8 +5,8 @@ const appSource = await readFile(
   new URL("../../src/lib/seo-events.ts", import.meta.url),
   "utf8"
 );
-const feedbackContractSource = await readFile(
-  new URL("../../src/lib/feedback-contract.ts", import.meta.url),
+const acquisitionSource = await readFile(
+  new URL("../../src/lib/acquisition.ts", import.meta.url),
   "utf8"
 );
 const counterscalePatch = await readFile(
@@ -24,27 +24,9 @@ const sharedAllowlists = [
   ["SEO content slugs", appSource, "SEO_CONTENT_SLUGS", "seoContentSlugs"],
   [
     "acquisition sources",
-    feedbackContractSource,
+    acquisitionSource,
     "ACQUISITION_SOURCES",
     "acquisitionSources",
-  ],
-  [
-    "feedback use cases",
-    feedbackContractSource,
-    "FEEDBACK_USE_CASES",
-    "feedbackUseCases",
-  ],
-  [
-    "helpful feedback reasons",
-    feedbackContractSource,
-    "FEEDBACK_HELPFUL_REASONS",
-    "feedbackHelpfulReasons",
-  ],
-  [
-    "missing feedback reasons",
-    feedbackContractSource,
-    "FEEDBACK_MISSING_REASONS",
-    "feedbackMissingReasons",
   ],
 ];
 
